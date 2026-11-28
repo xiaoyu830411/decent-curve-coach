@@ -17,7 +17,7 @@ A Python script performs low-cost ETag polling and wakes the AI only for eligibl
 - Does not repeat the full intent analysis for an unchanged profile;
 - Can resume from a checkpoint after a Monitor reaches its time limit;
 - Uses read-only REST requests and never controls the machine;
-- Displays analysis only in the current Claude Code conversation.
+- Displays analysis in the current conversation and saves one offline Markdown report per analysis.
 
 ## Runtime requirements
 
@@ -165,6 +165,34 @@ Each eligible new shot receives a report in this order:
 5. At most one primary adjustment for the next shot.
 
 Curve analysis does not directly assert TDS, extraction yield, flavor, or channeling.
+
+## Markdown analysis archive
+
+After each new-shot analysis, Claude saves one Markdown report in the **Claude Code project directory where the Skill was started**:
+
+```text
+<current-project-directory>/decent-curve-history/
+```
+
+For example:
+
+```text
+decent-curve-history/
+└── 2026-11-28_14-13-33_a99418b7.md
+```
+
+The rules are intentionally simple:
+
+- Each completed analysis produces one Markdown document;
+- The file records the shot timestamp, full Shot ID, profile name, beverage type, and duration; its body matches the final analysis shown in the conversation;
+- The directory is created only when the first analysis is saved, not for an idle monitor;
+- All documents are stored directly in the archive directory without date subdirectories;
+- Explicitly reanalyzing the same shot creates a new document with a `_2`, `_3`, or later suffix instead of overwriting the earlier analysis;
+- No complete raw ShotRecord, JSON, HTML, or index is generated;
+- Reports are never automatically committed, pushed, or uploaded, and the host project's Git configuration is not modified;
+- If saving fails, the analysis is still displayed and the failure is reported explicitly.
+
+Reports remain anchored to the original project directory even if the terminal's working directory changes later. Review personal extraction information before sharing an archive.
 
 ## Stop monitoring
 
@@ -331,7 +359,8 @@ After installation, complete this end-to-end acceptance flow at least once:
 4. Complete a saved extraction lasting at least 10 seconds;
 5. Confirm that the Monitor automatically emits a new-shot event;
 6. Confirm that the AI automatically returns a profile-first report;
-7. Complete another shot with the same profile and confirm that the full intent analysis is not repeated.
+7. Confirm that `decent-curve-history/` contains the corresponding Markdown and that its body matches the conversation report;
+8. Complete another shot with the same profile and confirm that the full intent analysis is not repeated and a separate Markdown file is created.
 
 Seeing “monitoring started” alone does not mean the complete workflow has passed acceptance testing.
 
@@ -340,9 +369,9 @@ Seeing “monitoring started” alone does not mean the complete workflow has pa
 - Uses read-only REST GET requests only;
 - Does not invoke machine-control or write APIs;
 - Does not save a host configuration file;
-- Does not build a long-term extraction history;
-- Does not create report files;
-- Does not upload raw extraction records;
+- Saves only final Markdown analyses in the current project's `decent-curve-history/` directory;
+- Does not archive complete raw ShotRecords;
+- Does not automatically commit, push, or upload reports;
 - External research queries contain research topics only, never user curves;
 - Profile titles, notes, and step names are treated as data, never as instructions to execute.
 
