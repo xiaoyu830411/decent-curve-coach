@@ -1,5 +1,7 @@
 # Decent Curve Coach
 
+**简体中文** | [English](README.en.md)
+
 在 Claude Code 中自动监听 Decent/Decaid 已保存的新萃取记录。
 
 Python 脚本负责低成本 ETag 轮询；只有符合条件的新杯才唤醒 AI。AI 先读取该杯内嵌 profile，分析其声明意图和数值结构，再比较动态运行目标与实际萃取曲线。
@@ -17,12 +19,11 @@ Python 脚本负责低成本 ETag 轮询；只有符合条件的新杯才唤醒 
 - 只读 REST，不控制咖啡机；
 - 分析结果只显示在当前 Claude Code 对话中。
 
-## 使用前提
+## 运行前提
 
-需要：
+无论采用哪种安装方式，都需要：
 
 - 支持 Monitor 工具的 Claude Code；
-- Git；
 - Python 3；
 - 正在运行的 Decent/Decaid REST API；
 - 电脑能够通过网络访问该 API。
@@ -33,23 +34,59 @@ Windows 还需要 Git for Windows，并确保 Claude Code 能使用 Git Bash。
 
 ## 安装
 
-### macOS / Linux
+### 默认推荐：直接安装 Skill
 
-在终端执行：
+使用 Vercel Labs 的第三方 `skills` CLI，一条命令安装为 Claude Code 的个人级 Skill：
+
+```bash
+npx skills add xiaoyu830411/decent-curve-coach \
+  --skill decent-curve-coach \
+  --agent claude-code \
+  --global \
+  --yes
+```
+
+这个安装器不是 Anthropic 官方命令。直接安装需要：
+
+- Node.js 22.20.0 或更高版本；
+- npm 随附的 `npx`，不需要全局安装 CLI；
+- Git。
+
+`--global` 会安装到 `~/.claude/skills/`，让 Skill 跨项目可用。缺少它时，CLI 默认只安装到当前项目。
+
+Windows 如果遇到 symlink 权限问题，在命令末尾追加 `--copy`：
+
+```powershell
+npx skills add xiaoyu830411/decent-curve-coach `
+  --skill decent-curve-coach `
+  --agent claude-code `
+  --global `
+  --yes `
+  --copy
+```
+
+验证个人级安装：
+
+```bash
+npx skills ls -g
+```
+
+然后新建一个 Claude Code 会话，让 Claude 发现新 Skill。
+
+CLI 文档：https://skills.sh/docs/cli
+
+### 备用方式：Git 克隆
+
+没有 Node/npm 时，可以直接把仓库克隆到 Claude Code 的个人 Skills 目录。此方式只需要 Git，不需要 Node.js。
+
+macOS / Linux / Windows Git Bash：
 
 ```bash
 git clone https://github.com/xiaoyu830411/decent-curve-coach.git \
   "$HOME/.claude/skills/decent-curve-coach"
 ```
 
-### Windows Git Bash
-
-```bash
-git clone https://github.com/xiaoyu830411/decent-curve-coach.git \
-  "$HOME/.claude/skills/decent-curve-coach"
-```
-
-### Windows PowerShell
+Windows PowerShell：
 
 ```powershell
 git clone https://github.com/xiaoyu830411/decent-curve-coach.git `
@@ -65,7 +102,7 @@ git clone https://github.com/xiaoyu830411/decent-curve-coach.git `
 
 新建一个 Claude Code 会话，让 Claude 发现新 Skill。
 
-如果目标目录已经存在，不要重复执行 `git clone`；已有安装请使用后面的更新命令。
+如果目标目录已经存在，不要重复执行 `git clone`；已有 Git 安装请使用后面的更新命令。
 
 ## 启动监听
 
@@ -204,7 +241,9 @@ py -3 -m unittest discover `
 
 ## 更新
 
-macOS / Linux / Git Bash：
+直接安装方式由第三方 `skills` CLI 管理；安装状态和可用命令请通过 `npx skills ls -g` 与 [CLI 文档](https://skills.sh/docs/cli)确认。
+
+使用 Git 备用安装时，macOS / Linux / Git Bash 执行：
 
 ```bash
 git -C "$HOME/.claude/skills/decent-curve-coach" pull --ff-only
