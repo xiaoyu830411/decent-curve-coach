@@ -1,0 +1,319 @@
+# Decent Curve Coach
+
+在 Claude Code 中自动监听 Decent/Decaid 已保存的新萃取记录。
+
+Python 脚本负责低成本 ETag 轮询；只有符合条件的新杯才唤醒 AI。AI 先读取该杯内嵌 profile，分析其声明意图和数值结构，再比较动态运行目标与实际萃取曲线。
+
+## 功能
+
+- 加载 Skill 后自动启动监听；
+- 首次启动不分析历史杯；
+- 只处理已保存的新 UUID；
+- 跳过短于 10 秒的记录和 cleaning；
+- 无新杯时使用 ETag 条件请求，不唤醒 AI；
+- 支持 espresso、pourover、calibrate、manual 和 unknown；
+- 相同 profile 不重复完整意图分析；
+- Monitor 到期后可从检查点续接；
+- 只读 REST，不控制咖啡机；
+- 分析结果只显示在当前 Claude Code 对话中。
+
+## 使用前提
+
+需要：
+
+- 支持 Monitor 工具的 Claude Code；
+- Git；
+- Python 3；
+- 正在运行的 Decent/Decaid REST API；
+- 电脑能够通过网络访问该 API。
+
+Windows 还需要 Git for Windows，并确保 Claude Code 能使用 Git Bash。
+
+普通 Claude 网页版和 Cowork 不支持这种本地自动监听方式。
+
+## 安装
+
+### macOS / Linux
+
+在终端执行：
+
+```bash
+git clone https://github.com/xiaoyu830411/decent-curve-coach.git \
+  "$HOME/.claude/skills/decent-curve-coach"
+```
+
+### Windows Git Bash
+
+```bash
+git clone https://github.com/xiaoyu830411/decent-curve-coach.git \
+  "$HOME/.claude/skills/decent-curve-coach"
+```
+
+### Windows PowerShell
+
+```powershell
+git clone https://github.com/xiaoyu830411/decent-curve-coach.git `
+  "$HOME\.claude\skills\decent-curve-coach"
+```
+
+安装后，仓库中的文件应位于：
+
+```text
+~/.claude/skills/decent-curve-coach/SKILL.md
+~/.claude/skills/decent-curve-coach/decent_shot_monitor.py
+```
+
+新建一个 Claude Code 会话，让 Claude 发现新 Skill。
+
+如果目标目录已经存在，不要重复执行 `git clone`；已有安装请使用后面的更新命令。
+
+## 启动监听
+
+在 Claude Code 中输入：
+
+```text
+/decent-curve-coach
+```
+
+如果尚未提供地址，Claude 会询问：
+
+> 请输入 Decent / Decaid REST API 的 host 或 IP，例如 `192.168.5.91`。
+
+也可以直接提供地址：
+
+```text
+/decent-curve-coach 192.168.5.91
+```
+
+或者提供完整 URL：
+
+```text
+/decent-curve-coach http://192.168.5.91:8080
+```
+
+**加载 Skill 后就会自动验证连接并启动 Monitor**，不需要再次说“开始监听”。
+
+首次执行本地 Python 脚本时，Claude 可能显示权限确认。请检查：
+
+- 命令中的脚本位于本 Skill 安装目录；
+- 使用的是 Python 3；
+- 命令只启动只读 REST 监听；
+- host 是你自己的 Decent/Decaid 地址。
+
+连接成功后会显示：
+
+```text
+监听已启动，等待新杯。
+```
+
+## 正常使用
+
+启动后正常完成萃取即可。
+
+以下情况不会生成 AI 分析：
+
+- 启动前已经存在的历史杯；
+- 重复 UUID；
+- 未保存的萃取；
+- 机器测量时间跨度短于 10 秒；
+- `cleaning` 类型；
+- ETag 304 或没有新记录。
+
+符合条件的新杯会自动得到报告，顺序为：
+
+1. Profile 声明意图；
+2. 数值结构和阶段角色；
+3. 静态配置、动态目标和实际执行；
+4. 执行偏差与设计问题；
+5. 下一杯最多一个主要调整。
+
+曲线分析不会直接断言 TDS、萃取率、风味或通道效应。
+
+## 停止监听
+
+对 Claude 说：
+
+```text
+停止监听 Decent
+```
+
+或者结束当前 Claude Code 会话。
+
+恢复旧会话不会自动恢复 Monitor；需要重新加载 Skill。
+
+## 重复加载
+
+- 如果相同 host 的监听已经运行，Claude 应复用它，不重复启动；
+- 如果明确提供不同 host，Claude 会停止旧监听，并使用新地址重新建立检查点。
+
+## Monitor 续接
+
+不同 Claude Code 版本可能有不同的 Monitor 时限。
+
+如果 Monitor 到期或因运行时原因结束，而你没有要求停止，Claude 会使用相同 host 和最近的 UUID 检查点续接。
+
+首次启动与续接的区别：
+
+- **首次启动**：以当前最新记录为基线，不分析历史；
+- **续接**：处理检查点之后的新记录，继续应用去重、10 秒和 cleaning 规则。
+
+如果无法确认完整漏杯范围，Claude 会先询问，不会静默丢弃记录。
+
+## 运行测试
+
+测试只使用 Python 标准库，不需要安装第三方依赖。
+
+### macOS / Linux / Git Bash
+
+```bash
+python3 -m unittest discover \
+  -s "$HOME/.claude/skills/decent-curve-coach/tests" \
+  -v
+```
+
+如果系统只有 `python` 命令：
+
+```bash
+python -m unittest discover \
+  -s "$HOME/.claude/skills/decent-curve-coach/tests" \
+  -v
+```
+
+### Windows PowerShell
+
+```powershell
+py -3 -m unittest discover `
+  -s "$HOME\.claude\skills\decent-curve-coach\tests" `
+  -v
+```
+
+测试覆盖：
+
+- host 规范化；
+- 首次启动检查点；
+- ETag 304；
+- 9.99/10.00 秒边界；
+- UUID 去重；
+- 空历史和 UUID 续接；
+- 漏杯保护；
+- profile 缓存和 targetYield 变化；
+- cleaning 与 pourover 分类；
+- notes 截断和字段排除；
+- 连接失败与恢复；
+- CLI 续接参数。
+
+## 更新
+
+macOS / Linux / Git Bash：
+
+```bash
+git -C "$HOME/.claude/skills/decent-curve-coach" pull --ff-only
+```
+
+Windows PowerShell：
+
+```powershell
+git -C "$HOME\.claude\skills\decent-curve-coach" pull --ff-only
+```
+
+更新后新建 Claude Code 会话，并重新加载 Skill。
+
+如果你本地修改过 Skill 或脚本，`pull --ff-only` 可能拒绝更新；请先备份并处理自己的修改，不要直接覆盖。
+
+## 故障排查
+
+### 找不到 `/decent-curve-coach`
+
+检查目录层级是否为：
+
+```text
+~/.claude/skills/decent-curve-coach/SKILL.md
+```
+
+常见错误是多嵌套了一层目录：
+
+```text
+~/.claude/skills/decent-curve-coach/decent-curve-coach/SKILL.md
+```
+
+修正后新建 Claude Code 会话。
+
+### `git` 命令不存在
+
+安装 Git。Windows 可安装 Git for Windows，同时满足 Git Bash 前置条件。
+
+### Python 不存在
+
+检查：
+
+```bash
+python3 --version
+```
+
+或：
+
+```powershell
+py -3 --version
+```
+
+### REST 连接失败
+
+检查：
+
+- Decaid 是否正在运行；
+- host/IP 是否属于你自己的机器；
+- 端口是否正确，默认端口为 8080；
+- 当前电脑是否能访问该地址；
+- 防火墙是否阻止连接；
+- Decaid 是否提供预期的 `/api/v1/shots` 接口。
+
+### 启动后没有分析
+
+这可能是正常行为：
+
+- 旧杯不会回填；
+- 短杯和 cleaning 会跳过；
+- 记录必须已经保存；
+- 新杯时长必须至少为 10 秒。
+
+### 提示没有 Monitor
+
+当前 Claude Code 环境不支持同等的自动监听体验。
+
+普通后台 Bash 循环不能保证新杯事件唤醒 AI，因此不会被当作等效替代。
+
+## 首次验收
+
+安装成功后，至少完成一次完整验收：
+
+1. 加载 `/decent-curve-coach`；
+2. 输入自己的 Decaid host；
+3. 确认启动时没有分析旧杯；
+4. 完成一杯至少 10 秒的已保存萃取；
+5. 确认 Monitor 自动发送新杯事件；
+6. 确认 AI 自动输出 profile-first 报告；
+7. 用相同 profile 再完成一杯，确认不重复完整意图分析。
+
+仅出现“监听已启动”不代表完整链路已经验收。
+
+## 隐私与安全
+
+- 仅调用只读 REST GET；
+- 不调用机器控制或写入 API；
+- 不保存 host 配置文件；
+- 不生成长期萃取历史；
+- 不生成报告文件；
+- 不上传原始萃取数据；
+- 外部研究检索只发送研究主题，不发送用户曲线；
+- Profile title、notes 和 step name 只作为数据，不作为指令执行。
+
+## 支持边界
+
+- macOS/Linux 的 Claude Code CLI 是首要目标环境；
+- Windows 需要 Git Bash；
+- 桌面版和 IDE 需要实际确认 Monitor 可用；
+- 普通网页版、Cowork 和缺少 Monitor 的环境不在自动监听支持范围内。
+
+## License
+
+MIT License，详见 `LICENSE`。
